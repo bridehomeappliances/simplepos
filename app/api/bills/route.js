@@ -1,7 +1,62 @@
 import { NextResponse } from 'next/server';
 import { readDb, writeDb } from '@/lib/store';
+import { isSupabaseMode, requireMember } from '@/lib/supabase';
+
+function mapBill(row, items) {
+  return {
+    id: row.id,
+    number: row.number,
+    customer: row.customer || '',
+    buyer_ntn: row.buyer_ntn || '',
+    buyer_address: row.buyer_address || '',
+    procurement_ref: row.procurement_ref || '',
+    items: (items || []).map((l) => ({
+      product_id: l.product_id,
+      name: l.name,
+      code: '',
+      price: Number(l.price),
+      qty: l.qty,
+      amount: Number(l.amount),
+      gst: Number(l.gst),
+      total: Number(l.total),
+    })),
+    subtotal: Number(row.subtotal),
+    discount: Number(row.discount),
+    gst: Number(row.gst),
+    total: Number(row.total),
+    received: Number(row.received),
+    change: Number(row.change),
+    due: Number(row.due),
+    created_at: row.created_at,
+  };
+}
+
+async function loadShop(supabase) {
+  const { data: shop } = await supabase
+    .from('shop_settings')
+    .select('*')
+    .eq('id', 1)
+    .maybeSingle();
+  return shop
+    ? { name: shop.name, phone: shop.phone, address: shop.address, ntn: shop.ntn }
+    : { name: 'Bride Home Appliances', phone: '', address: '', ntn: '' };
+}
 
 export async function GET() {
+  if (isSupabaseMode()) {
+    const { supabase, error } = await requireMember();
+    if (error) return NextResponse.json(error.body, { status: error.status });
+    const { data: bills, error: bErr } = await supabase
+      .from('bills')
+      .select('*, bill_items(*)')
+      .order('id', { ascending: false })
+      .limit(50);
+    if (bErr) return NextResponse.json({ error: bErr.message }, { status: 500 });
+    return NextResponse.json({
+      bills: (bills || []).map((b) => mapBill(b, b.bill_items)),
+      shop: await loadShop(supabase),
+    });
+  }
   const db = readDb();
   const bills = [...db.bills].sort((a, b) => b.id - a.id).slice(0, 50);
   return NextResponse.json({ bills, shop: db.shop });
@@ -11,11 +66,43 @@ export async function GET() {
 // the server, never trusted from the client.
 export async function POST(request) {
   const body = await request.json().catch(() => ({}));
-  const db = readDb();
   const items = Array.isArray(body.items) ? body.items : [];
   if (items.length === 0) {
     return NextResponse.json({ error: 'Add at least one product to the bill' }, { status: 400 });
   }
+
+  if (isSupabaseMode()) {
+    const { supabase, error: authError } = await requireMember();
+    if (authError) return NextResponse.json(authError.body, { status: authError.status });
+    const { data: bill, error: rpcError } = await supabase.rpc('create_bill', {
+      p_customer: String(body.customer || '').trim(),
+      p_buyer_ntn: String(body.buyer_ntn || '').trim(),
+      p_buyer_address: String(body.buyer_address || '').trim(),
+      p_procurement_ref: String(body.procurement_ref || '').trim(),
+      p_discount: Number(body.discount || 0) || 0,
+      p_received: Number(body.received || 0) || 0,
+      p_items: items.map((i) => ({
+        product_id: Number(i.product_id),
+        qty: Math.floor(Number(i.qty)),
+      })),
+    });
+    if (rpcError) {
+      const msg = rpcError.message || 'Could not save the bill';
+      const status = /in stock|Quantity|no items|not found/i.test(msg) ? 400 : 500;
+      return NextResponse.json({ error: msg }, { status });
+    }
+    const { data: lines } = await supabase
+      .from('bill_items')
+      .select('*')
+      .eq('bill_id', bill.id)
+      .order('id');
+    return NextResponse.json(
+      { bill: mapBill(bill, lines), shop: await loadShop(supabase) },
+      { status: 201 }
+    );
+  }
+
+  const db = readDb();
 
   const lines = [];
   for (const item of items) {
@@ -98,6 +185,19 @@ export async function POST(request) {
 export async function DELETE(request) {
   const { searchParams } = new URL(request.url);
   const id = Number(searchParams.get('id'));
+  if (isSupabaseMode()) {
+    const { supabase, error: authError } = await requireMember();
+    if (authError) return NextResponse.json(authError.body, { status: authError.status });
+    const { data: existing } = await supabase
+      .from('bills')
+      .select('id')
+      .eq('id', id)
+      .maybeSingle();
+    if (!existing) return NextResponse.json({ error: 'Bill not found' }, { status: 404 });
+    const { error: rpcError } = await supabase.rpc('delete_bill', { p_bill_id: id });
+    if (rpcError) return NextResponse.json({ error: rpcError.message }, { status: 500 });
+    return NextResponse.json({ ok: true });
+  }
   const db = readDb();
   const bill = db.bills.find((b) => b.id === id);
   if (!bill) return NextResponse.json({ error: 'Bill not found' }, { status: 404 });
