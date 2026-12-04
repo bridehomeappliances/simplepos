@@ -25,11 +25,16 @@ export default function LoginPage() {
       }
       // Full security: a login alone is not enough — the account must
       // also have a profile row (added by the admin) to enter.
-      const { data: profile } = await supabase
+      const { data: profile, error: profileError } = await supabase
         .from("profiles")
         .select("id")
         .eq("id", data.user.id)
         .maybeSingle();
+      if (profileError) {
+        await supabase.auth.signOut();
+        setError(`Could not verify your account (${profileError.message}). Please try again.`);
+        return;
+      }
       if (!profile) {
         await supabase.auth.signOut();
         setError("Your account is not activated. Ask the admin to add your profile.");
