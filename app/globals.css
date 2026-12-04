@@ -157,6 +157,17 @@ input:focus, select:focus { outline: 2px solid var(--green); outline-offset: 0; 
 .due-box { background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 10px 12px; margin-top: 10px; font-weight: 700; color: var(--red); }
 .bill-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 
+/* ---------- login ---------- */
+.login-wrap { display: flex; justify-content: center; padding: 40px 0 20px; }
+.login-card { width: 100%; max-width: 380px; padding: 26px; text-align: center; }
+.login-logo { max-width: 220px; width: 80%; height: auto; margin-bottom: 8px; }
+.login-card h1 { font-size: 22px; margin: 4px 0 2px; }
+.login-card .field { text-align: left; }
+.auth-box { display: inline-flex; align-items: center; gap: 8px; margin-left: 10px; }
+.auth-email { color: #d9f2e2; font-size: 13px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.demo-chip { margin-left: 10px; font-size: 12px; color: #ffe9a8; border: 1px solid #ffe9a8; border-radius: 999px; padding: 2px 9px; }
+@media (max-width: 560px) { .auth-email { display: none; } }
+
 /* ---------- invoice / print (sample design) ---------- */
 .invoice {
   --inv-navy: #0b2e6f;

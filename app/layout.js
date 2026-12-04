@@ -1,5 +1,6 @@
 import "./globals.css";
 import Nav from "@/components/Nav";
+import AuthButton from "@/components/AuthButton";
 
 export const metadata = {
   title: "Simple Billing — Products & POS",
@@ -17,6 +18,7 @@ export default function RootLayout({ children }) {
               <small>Products &amp; POS</small>
             </div>
             <Nav />
+            <AuthButton />
           </div>
         </header>
         <main className="page">{children}</main>
