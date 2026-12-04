@@ -3,76 +3,142 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Modal from "@/components/Modal";
+import { amountInWords } from "@/lib/words";
 
 function money(n) {
   return `Rs. ${Number(n || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
 }
 
+function plain(n) {
+  return Number(n || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
+}
+
 function Invoice({ bill, shop }) {
   const date = new Date(bill.created_at);
+  const dateStr = date.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+  const dash = (v) => (v && String(v).trim() ? v : "—");
+  const fillerCount = Math.max(0, 5 - bill.items.length);
   return (
     <div className="invoice">
-      <div className="shop-name">{shop.name}</div>
-      {(shop.address || shop.phone) && (
-        <div className="shop-meta">
-          {shop.address}
-          {shop.address && shop.phone ? " · " : ""}
-          {shop.phone}
-        </div>
-      )}
-      <div className="inv-head">
-        <span>
-          <strong>Invoice:</strong> {bill.number}
-          {bill.customer && (
-            <>
-              <br />
-              <strong>Customer:</strong> {bill.customer}
-            </>
-          )}
-        </span>
-        <span style={{ textAlign: "right" }}>
-          {date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
-          <br />
-          {date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
-        </span>
+      <div className="inv-logo">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.png" alt={`${shop.name} logo`} />
       </div>
-      <table>
+
+      <div className="inv-meta">
+        <div>
+          <div className="k">Invoice No.</div>
+          <div className="v">{bill.number}</div>
+        </div>
+        <div>
+          <div className="k">Invoice Date</div>
+          <div className="v">{dateStr}</div>
+        </div>
+        <div>
+          <div className="k">Procurement Ref.</div>
+          <div className="v">{dash(bill.procurement_ref)}</div>
+        </div>
+      </div>
+
+      <div className="inv-tab">SELLER / BUYER DETAILS</div>
+      <div className="inv-tab-rule" />
+      <div className="inv-parties">
+        <div>
+          <div className="ph">Seller</div>
+          <div className="pb">
+            <div className="pname">{shop.name}</div>
+            <div>NTN / STRN: {dash(shop.ntn)}</div>
+            <div>Address: {dash(shop.address)}</div>
+            <div>Contact: {dash(shop.phone)}</div>
+          </div>
+        </div>
+        <div>
+          <div className="ph">Buyer</div>
+          <div className="pb">
+            <div className="pname">{bill.customer || "Walk-in Customer"}</div>
+            <div>NTN / STRN: {dash(bill.buyer_ntn)}</div>
+            <div>Address: {dash(bill.buyer_address)}</div>
+            <div>Buyer Type: {bill.buyer_ntn ? "Registered" : "—"}</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="inv-tab">ITEM DETAILS</div>
+      <div className="inv-tab-rule" />
+      <table className="inv-items">
         <thead>
           <tr>
-            <th>#</th>
+            <th style={{ width: 44 }}>#</th>
             <th>Item</th>
-            <th className="num">Price</th>
-            <th className="num">Qty</th>
-            <th className="num">Amount</th>
+            <th style={{ width: 70 }}>Qty</th>
+            <th style={{ width: 90 }}>Rate</th>
+            <th style={{ width: 100 }}>Amount</th>
+            <th style={{ width: 80 }}>GST</th>
+            <th style={{ width: 100 }}>Total</th>
           </tr>
         </thead>
         <tbody>
           {bill.items.map((l, i) => (
             <tr key={i}>
-              <td>{i + 1}</td>
+              <td className="c">{i + 1}</td>
               <td>{l.name}</td>
-              <td className="num">{money(l.price)}</td>
-              <td className="num">{l.qty}</td>
-              <td className="num">{money(l.amount)}</td>
+              <td className="c">{l.qty}</td>
+              <td className="r">{plain(l.price)}</td>
+              <td className="r">{plain(l.amount)}</td>
+              <td className="r">{plain(l.gst ?? Math.round(l.amount * 0.18))}</td>
+              <td className="r">{plain(l.total ?? l.amount + (l.gst ?? Math.round(l.amount * 0.18)))}</td>
             </tr>
           ))}
+          {Array.from({ length: fillerCount }).map((_, i) => (
+            <tr key={`f${i}`} aria-hidden="true">
+              <td>&nbsp;</td>
+              <td />
+              <td />
+              <td />
+              <td />
+              <td />
+              <td />
+            </tr>
+          ))}
+          <tr className="tot">
+            <td colSpan={4} />
+            <td className="tlabel" colSpan={2}>Subtotal</td>
+            <td className="tval">{plain(bill.subtotal)}</td>
+          </tr>
+          {bill.discount > 0 && (
+            <tr className="tot">
+              <td colSpan={4} />
+              <td className="tlabel" colSpan={2}>Discount</td>
+              <td className="tval">− {plain(bill.discount)}</td>
+            </tr>
+          )}
+          <tr className="tot">
+            <td colSpan={4} />
+            <td className="tlabel" colSpan={2}>GST Total (18%)</td>
+            <td className="tval">{plain(bill.gst ?? 0)}</td>
+          </tr>
+          <tr className="tot">
+            <td colSpan={4} />
+            <td className="glabel" colSpan={2}>Grand Total</td>
+            <td className="gval">{plain(bill.total)}</td>
+          </tr>
         </tbody>
       </table>
-      <div className="totals">
-        <div className="trow"><span>Subtotal</span><span>{money(bill.subtotal)}</span></div>
-        {bill.discount > 0 && (
-          <div className="trow"><span>Discount</span><span>− {money(bill.discount)}</span></div>
-        )}
-        <div className="trow grand"><span>Total</span><span>{money(bill.total)}</span></div>
-        <div className="trow"><span>Received</span><span>{money(bill.received)}</span></div>
-        {bill.change > 0 && (
-          <div className="trow"><span>Change</span><span>{money(bill.change)}</span></div>
-        )}
-        {bill.due > 0 && (
-          <div className="trow"><span><strong>Balance due</strong></span><span><strong>{money(bill.due)}</strong></span></div>
-        )}
-      </div>
-      <p className="thanks">Thank you for shopping with us!</p>
+
+      <p className="inv-words">
+        <strong>Amount in Words:</strong> {amountInWords(bill.total)}
+      </p>
+      <p className="inv-pay">
+        Received: {money(bill.received)}
+        {bill.change > 0 ? ` · Change: ${money(bill.change)}` : ""}
+        {bill.due > 0 ? ` · Balance due: ${money(bill.due)}` : ""}
+      </p>
+
+      <div className="inv-foot" aria-hidden="true" />
     </div>
   );
 }
@@ -80,11 +146,14 @@ function Invoice({ bill, shop }) {
 export default function PosPage() {
   const [products, setProducts] = useState([]);
   const [bills, setBills] = useState([]);
-  const [shop, setShop] = useState({ name: "My Shop", phone: "", address: "" });
+  const [shop, setShop] = useState({ name: "Bride Home Appliances", phone: "", address: "", ntn: "" });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState([]); // { product_id, qty }
   const [customer, setCustomer] = useState("");
+  const [buyerNtn, setBuyerNtn] = useState("");
+  const [buyerAddress, setBuyerAddress] = useState("");
+  const [procurementRef, setProcurementRef] = useState("");
   const [discount, setDiscount] = useState("");
   const [received, setReceived] = useState("");
   const [error, setError] = useState("");
@@ -120,7 +189,13 @@ export default function PosPage() {
 
   const subtotal = Math.round(lines.reduce((s, l) => s + l.amount, 0) * 100) / 100;
   const discountNum = Math.min(Math.max(Number(discount) || 0, 0), subtotal);
-  const total = Math.round((subtotal - discountNum) * 100) / 100;
+  const taxable = Math.round((subtotal - discountNum) * 100) / 100;
+  const gstFactor = subtotal > 0 ? taxable / subtotal : 0;
+  const gstNum = lines.reduce(
+    (s, l) => s + Math.round(l.amount * gstFactor * 0.18),
+    0
+  );
+  const total = Math.round((taxable + gstNum) * 100) / 100;
   const receivedNum = Math.max(Number(received) || 0, 0);
   const change = Math.round((receivedNum - total) * 100) / 100;
 
@@ -163,6 +238,9 @@ export default function PosPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           customer,
+          buyer_ntn: buyerNtn,
+          buyer_address: buyerAddress,
+          procurement_ref: procurementRef,
           discount: discountNum,
           received: receivedNum,
           items: lines.map((l) => ({ product_id: l.product.id, qty: l.qty })),
@@ -173,6 +251,9 @@ export default function PosPage() {
       setInvoice({ bill: data.bill, shop: data.shop });
       setCart([]);
       setCustomer("");
+      setBuyerNtn("");
+      setBuyerAddress("");
+      setProcurementRef("");
       setDiscount("");
       setReceived("");
       await load();
@@ -324,7 +405,8 @@ export default function PosPage() {
                 style={{ width: 120, minHeight: 40 }}
               />
             </div>
-            <div className="trow grand"><span>Total</span><span>{money(total)}</span></div>
+            <div className="trow"><span>GST (18%)</span><span>{money(gstNum)}</span></div>
+            <div className="trow grand"><span>Grand Total</span><span>{money(total)}</span></div>
             <div className="trow" style={{ alignItems: "center" }}>
               <label htmlFor="received">Received (Rs.)</label>
               <input
@@ -346,6 +428,20 @@ export default function PosPage() {
           <label className="field" style={{ marginTop: 12 }}>
             <span>Customer name <small>(optional)</small></span>
             <input value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Walk-in customer" />
+          </label>
+          <div className="grid-2">
+            <label className="field">
+              <span>Buyer NTN / STRN <small>(optional)</small></span>
+              <input value={buyerNtn} onChange={(e) => setBuyerNtn(e.target.value)} placeholder="—" />
+            </label>
+            <label className="field">
+              <span>Procurement Ref. <small>(optional)</small></span>
+              <input value={procurementRef} onChange={(e) => setProcurementRef(e.target.value)} placeholder="—" />
+            </label>
+          </div>
+          <label className="field">
+            <span>Buyer address <small>(optional)</small></span>
+            <input value={buyerAddress} onChange={(e) => setBuyerAddress(e.target.value)} placeholder="—" />
           </label>
 
           <button className="btn big" onClick={saveBill} disabled={saving || lines.length === 0}>
@@ -404,6 +500,10 @@ export default function PosPage() {
             <label className="field">
               <span>Address <small>(optional)</small></span>
               <input value={shopForm.address} onChange={(e) => setShopForm({ ...shopForm, address: e.target.value })} placeholder="Shop address" />
+            </label>
+            <label className="field">
+              <span>NTN / STRN <small>(optional)</small></span>
+              <input value={shopForm.ntn || ""} onChange={(e) => setShopForm({ ...shopForm, ntn: e.target.value })} placeholder="—" />
             </label>
             <div className="modal-actions">
               <button type="button" className="btn secondary" onClick={() => setShopModal(false)}>Cancel</button>
