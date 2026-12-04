@@ -48,7 +48,19 @@ export async function POST(request) {
   if (!Number.isFinite(discount) || discount < 0) discount = 0;
   if (discount > subtotal) discount = subtotal;
   discount = Math.round(discount * 100) / 100;
-  const total = Math.round((subtotal - discount) * 100) / 100;
+
+  // GST 18% on the discounted (taxable) amount. Each line carries its
+  // share of GST so the invoice columns add up: Grand Total =
+  // Subtotal - Discount + GST Total.
+  const taxable = Math.round((subtotal - discount) * 100) / 100;
+  const factor = subtotal > 0 ? taxable / subtotal : 0;
+  for (const line of lines) {
+    // GST rounds to whole rupees per line, like the sample invoice.
+    line.gst = Math.round(line.amount * factor * 0.18);
+    line.total = Math.round((line.amount + line.gst) * 100) / 100;
+  }
+  const gst = lines.reduce((s, l) => s + l.gst, 0);
+  const total = Math.round((taxable + gst) * 100) / 100;
   let received = Number(body.received || 0);
   if (!Number.isFinite(received) || received < 0) received = 0;
   received = Math.round(received * 100) / 100;
@@ -64,9 +76,13 @@ export async function POST(request) {
     id: db.nextBillId++,
     number: `INV-${String(db.nextBillId - 1).padStart(4, '0')}`,
     customer: String(body.customer || '').trim(),
+    buyer_ntn: String(body.buyer_ntn || '').trim(),
+    buyer_address: String(body.buyer_address || '').trim(),
+    procurement_ref: String(body.procurement_ref || '').trim(),
     items: lines,
     subtotal,
     discount,
+    gst,
     total,
     received,
     change: change > 0 ? change : 0,
