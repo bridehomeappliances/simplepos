@@ -2,3 +2,5 @@ node_modules/
 .next/
 data/db.json
 data/db.json.tmp
+.env*.local
+.env
