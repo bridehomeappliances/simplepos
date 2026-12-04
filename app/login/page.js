@@ -55,7 +55,7 @@ export default function LoginPage() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo.png" alt="Bride Home Appliances" className="login-logo" />
         <h1>Sign in</h1>
-        <p className="muted">Simple Billing — Products &amp; POS</p>
+        <p className="muted">Bride Home Appliances — Products &amp; POS</p>
         {error && <p className="notice err">{error}</p>}
         <label className="field">
           <span>Email</span>

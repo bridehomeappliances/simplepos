@@ -39,8 +39,14 @@ a { color: var(--green); text-decoration: none; }
   align-items: center;
   gap: 20px;
 }
-.brand { font-size: 19px; font-weight: 700; color: #fff; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 700; color: #fff; white-space: nowrap; }
+.brand-logo { height: 38px; width: auto; background: #fff; border-radius: 8px; padding: 3px 6px; }
 .brand small { display: block; font-size: 11px; font-weight: 400; color: #bbf7d0; }
+@media (max-width: 560px) {
+  .brand { font-size: 15px; }
+  .brand-logo { height: 30px; }
+  .brand-text { display: none; }
+}
 .nav { display: flex; gap: 6px; margin-left: auto; }
 .nav a {
   color: #dcfce7;

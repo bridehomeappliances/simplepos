@@ -1,6 +1,6 @@
-# Simple Billing — Products & POS
+# Bride Home Appliances — Products & POS
 
-A simple billing system with only two modules:
+A simple billing system for Bride Home Appliances with only two modules:
 
 1. **Products** — add, edit and delete products (name, price, optional code and stock).
 2. **POS Billing** — tap products to build a bill, add discount, take payment,

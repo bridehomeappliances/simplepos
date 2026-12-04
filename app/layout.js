@@ -3,8 +3,8 @@ import Nav from "@/components/Nav";
 import AuthButton from "@/components/AuthButton";
 
 export const metadata = {
-  title: "Simple Billing — Products & POS",
-  description: "A simple billing system: manage products and make bills.",
+  title: "Bride Home Appliances — Products & POS",
+  description: "Bride Home Appliances billing system: manage products and make bills.",
 };
 
 export default function RootLayout({ children }) {
@@ -14,8 +14,12 @@ export default function RootLayout({ children }) {
         <header className="topbar no-print">
           <div className="topbar-inner">
             <div className="brand">
-              Simple Billing
-              <small>Products &amp; POS</small>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo.png" alt="Bride Home Appliances" className="brand-logo" />
+              <span className="brand-text">
+                Bride Home Appliances
+                <small>Products &amp; POS</small>
+              </span>
             </div>
             <Nav />
             <AuthButton />
