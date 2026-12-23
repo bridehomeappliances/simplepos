@@ -270,5 +270,29 @@ input:focus, select:focus { outline: 2px solid var(--green); outline-offset: 0; 
   @page { size: A4; margin: 9mm; }
 }
 
-.invoice .inv-reg-name { text-align: center; font-size: 30px; font-weight: 800; letter-spacing: .5px; padding: 10px 0 4px; }
-@media print { .invoice .inv-reg-name { font-size: 26px; } }
+.invoice .inv-reg-name {
+  text-align: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--inv-navy-dark);
+  padding: 14px 0 10px;
+}
+.invoice .inv-reg-name span {
+  font-style: italic;
+  font-weight: 500;
+  font-size: .72em;
+  color: #b91c1c;
+  letter-spacing: 0;
+}
+.invoice .inv-reg-name::after {
+  content: "";
+  display: block;
+  width: 180px;
+  height: 3px;
+  margin: 10px auto 0;
+  background: #b91c1c;
+  border-radius: 999px;
+}
+@media print { .invoice .inv-reg-name { font-size: 38px; } }
