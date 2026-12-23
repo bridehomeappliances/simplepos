@@ -13,6 +13,8 @@ function plain(n) {
   return Number(n || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 });
 }
 
+const INVOICE_NAME = "Nasir and Sons";
+
 function Invoice({ bill, shop }) {
   const date = new Date(bill.created_at);
   const dateStr = date.toLocaleDateString("en-GB", {
@@ -24,10 +26,7 @@ function Invoice({ bill, shop }) {
   const fillerCount = Math.max(0, 5 - bill.items.length);
   return (
     <div className="invoice">
-      <div className="inv-logo">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt={`${shop.name} logo`} />
-      </div>
+      <div className="inv-reg-name">{INVOICE_NAME}</div>
 
       <div className="inv-meta">
         <div>
@@ -50,7 +49,7 @@ function Invoice({ bill, shop }) {
         <div>
           <div className="ph">Seller</div>
           <div className="pb">
-            <div className="pname">{shop.name}</div>
+            <div className="pname">{INVOICE_NAME}</div>
             <div>NTN / STRN: {dash(shop.ntn)}</div>
             <div>Address: {dash(shop.address)}</div>
             <div>Contact: {dash(shop.phone)}</div>
