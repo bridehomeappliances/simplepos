@@ -296,3 +296,34 @@ input:focus, select:focus { outline: 2px solid var(--green); outline-offset: 0; 
   border-radius: 999px;
 }
 @media print { .invoice .inv-reg-name { font-size: 38px; } }
+
+
+/* ---------- FBR invoice details ---------- */
+.invoice .inv-doc-title {
+  text-align: center; font-size: 17px; font-weight: 800;
+  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--inv-navy); margin-top: 4px;
+}
+.invoice .inv-meta-4 { grid-template-columns: 1fr 1.4fr .8fr 1fr; }
+.invoice .inv-meta-2 { grid-template-columns: 1.6fr 1fr; margin-top: 0; border-top: none; }
+.invoice table.inv-items-fbr th { font-size: 11.5px; padding: 7px 4px; }
+.invoice table.inv-items-fbr td { font-size: 13px; padding: 6px 5px; }
+.invoice .inv-item-code { font-size: 11px; color: #6b7280; }
+.invoice .inv-fbr {
+  display: flex; gap: 16px; align-items: center;
+  border: 1px solid var(--inv-line); border-radius: 8px;
+  padding: 12px 14px; margin-top: 16px;
+}
+.invoice .inv-fbr-text { font-size: 13.5px; line-height: 1.6; }
+.invoice .inv-fbr-note { color: #6b7280; font-size: 12.5px; }
+@media (max-width: 640px) {
+  .invoice { padding: 18px 12px 0; }
+  .invoice .inv-meta-4 { grid-template-columns: 1fr 1fr; }
+  .invoice .inv-parties { grid-template-columns: 1fr; }
+  .invoice .inv-parties > div + div { border-left: none; border-top: 1px solid var(--inv-line); }
+  .invoice table.inv-items-fbr th { font-size: 10px; }
+  .invoice table.inv-items-fbr td { font-size: 11.5px; padding: 5px 3px; }
+}
+@media print {
+  .invoice table.inv-items-fbr td { height: 24px; }
+}

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { readDb, writeDb } from '@/lib/store';
 import { isSupabaseMode, requireMember } from '@/lib/supabase';
+import { withSellerDefaults } from '@/lib/seller';
 
 function cleanProduct(body, existing = {}) {
   const name = String(body.name || '').trim();
@@ -18,6 +19,8 @@ function cleanProduct(body, existing = {}) {
       ...existing,
       name,
       code: String(body.code || '').trim(),
+      hs_code: String(body.hs_code || '').trim(),
+      uom: String(body.uom || '').trim(),
       price: Math.round(price * 100) / 100,
       stock: stock === null ? null : Math.floor(stock),
     },
@@ -29,6 +32,8 @@ function mapProduct(row) {
     id: row.id,
     name: row.name,
     code: row.code || '',
+    hs_code: row.hs_code || '',
+    uom: row.uom || '',
     price: Number(row.price),
     stock: row.stock,
   };
@@ -45,9 +50,7 @@ export async function GET() {
     if (pErr) return NextResponse.json({ error: pErr.message }, { status: 500 });
     return NextResponse.json({
       products: (products || []).map(mapProduct),
-      shop: shop
-        ? { name: shop.name, phone: shop.phone, address: shop.address, ntn: shop.ntn }
-        : { name: 'Bride Home Appliances', phone: '', address: '', ntn: '' },
+      shop: withSellerDefaults(shop || {}),
     });
   }
   const db = readDb();
@@ -61,11 +64,19 @@ export async function POST(request) {
   if (isSupabaseMode()) {
     const { supabase, error: authError } = await requireMember();
     if (authError) return NextResponse.json(authError.body, { status: authError.status });
-    const { data, error: dbError } = await supabase
+    let { data, error: dbError } = await supabase
       .from('products')
-      .insert({ name: product.name, code: product.code || null, price: product.price, stock: product.stock })
+      .insert({ name: product.name, code: product.code || null, hs_code: product.hs_code || null, uom: product.uom || null, price: product.price, stock: product.stock })
       .select()
       .single();
+    if (dbError && /column|schema cache/i.test(dbError.message || '')) {
+      ({ data, error: dbError } = await supabase
+        .from('products')
+        .insert({ name: product.name, code: product.code || null, price: product.price, stock: product.stock })
+        .select()
+        .single());
+      if (!dbError) data = { ...data, hs_code: product.hs_code, uom: product.uom };
+    }
     if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 });
     return NextResponse.json({ product: mapProduct(data) }, { status: 201 });
   }
@@ -83,11 +94,13 @@ export async function PUT(request) {
   if (isSupabaseMode()) {
     const { supabase, error: authError } = await requireMember();
     if (authError) return NextResponse.json(authError.body, { status: authError.status });
-    const { data, error: dbError } = await supabase
+    let { data, error: dbError } = await supabase
       .from('products')
       .update({
         name: product.name,
         code: product.code || null,
+        hs_code: product.hs_code || null,
+        uom: product.uom || null,
         price: product.price,
         stock: product.stock,
         updated_at: new Date().toISOString(),
@@ -95,6 +108,15 @@ export async function PUT(request) {
       .eq('id', Number(body.id))
       .select()
       .maybeSingle();
+    if (dbError && /column|schema cache/i.test(dbError.message || '')) {
+      ({ data, error: dbError } = await supabase
+        .from('products')
+        .update({ name: product.name, code: product.code || null, price: product.price, stock: product.stock, updated_at: new Date().toISOString() })
+        .eq('id', Number(body.id))
+        .select()
+        .maybeSingle());
+      if (!dbError && data) data = { ...data, hs_code: product.hs_code, uom: product.uom };
+    }
     if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 });
     if (!data) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     return NextResponse.json({ product: mapProduct(data) });

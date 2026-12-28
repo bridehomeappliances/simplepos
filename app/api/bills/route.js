@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { readDb, writeDb } from '@/lib/store';
 import { isSupabaseMode, requireMember } from '@/lib/supabase';
+import { withSellerDefaults } from '@/lib/seller';
 
 function mapBill(row, items) {
   return {
@@ -8,12 +9,21 @@ function mapBill(row, items) {
     number: row.number,
     customer: row.customer || '',
     buyer_ntn: row.buyer_ntn || '',
+    buyer_strn: row.buyer_strn || '',
+    buyer_cnic: row.buyer_cnic || '',
+    buyer_province: row.buyer_province || '',
+    buyer_registration_type: row.buyer_registration_type || '',
     buyer_address: row.buyer_address || '',
     procurement_ref: row.procurement_ref || '',
+    invoice_type: row.invoice_type || 'Sale Invoice',
+    fbr_invoice_number: row.fbr_invoice_number || '',
     items: (items || []).map((l) => ({
       product_id: l.product_id,
       name: l.name,
-      code: '',
+      code: l.code || '',
+      hs_code: l.hs_code || '',
+      uom: l.uom || '',
+      gst_rate: l.gst_rate === undefined || l.gst_rate === null ? 18 : Number(l.gst_rate),
       price: Number(l.price),
       qty: l.qty,
       amount: Number(l.amount),
@@ -37,9 +47,18 @@ async function loadShop(supabase) {
     .select('*')
     .eq('id', 1)
     .maybeSingle();
-  return shop
-    ? { name: shop.name, phone: shop.phone, address: shop.address, ntn: shop.ntn }
-    : { name: 'Bride Home Appliances', phone: '', address: '', ntn: '' };
+  return withSellerDefaults(shop || {});
+}
+
+function fbrFields(body) {
+  return {
+    buyer_strn: String(body.buyer_strn || '').trim(),
+    buyer_cnic: String(body.buyer_cnic || '').trim(),
+    buyer_province: String(body.buyer_province || '').trim(),
+    buyer_registration_type: body.buyer_registration_type === 'Registered' ? 'Registered' : 'Unregistered',
+    invoice_type: 'Sale Invoice',
+    fbr_invoice_number: String(body.fbr_invoice_number || '').trim(),
+  };
 }
 
 export async function GET() {
@@ -91,13 +110,33 @@ export async function POST(request) {
       const status = /in stock|Quantity|no items|not found/i.test(msg) ? 400 : 500;
       return NextResponse.json({ error: msg }, { status });
     }
+    const fbr = fbrFields(body);
+    // Best effort: if the FBR columns are not migrated yet this update
+    // fails silently and the invoice still prints with the values below.
+    await supabase.from('bills').update(fbr).eq('id', bill.id);
     const { data: lines } = await supabase
       .from('bill_items')
       .select('*')
       .eq('bill_id', bill.id)
       .order('id');
+    const productIds = [...new Set((lines || []).map((l) => l.product_id).filter(Boolean))];
+    const { data: prods } = productIds.length
+      ? await supabase.from('products').select('*').in('id', productIds)
+      : { data: [] };
+    const prodById = new Map((prods || []).map((pr) => [pr.id, pr]));
+    const enriched = (lines || []).map((l) => {
+      const pr = prodById.get(l.product_id) || {};
+      return { ...l, code: pr.code || '', hs_code: l.hs_code || pr.hs_code || '', uom: l.uom || pr.uom || '', gst_rate: l.gst_rate ?? 18 };
+    });
+    for (const l of enriched) {
+      if (l.id) {
+        await supabase.from('bill_items')
+          .update({ hs_code: l.hs_code || null, uom: l.uom || null, gst_rate: 18 })
+          .eq('id', l.id);
+      }
+    }
     return NextResponse.json(
-      { bill: mapBill(bill, lines), shop: await loadShop(supabase) },
+      { bill: mapBill({ ...bill, ...fbr }, enriched), shop: await loadShop(supabase) },
       { status: 201 }
     );
   }
@@ -124,6 +163,9 @@ export async function POST(request) {
       product_id: product.id,
       name: product.name,
       code: product.code || '',
+      hs_code: product.hs_code || '',
+      uom: product.uom || '',
+      gst_rate: 18,
       price: product.price,
       qty,
       amount: Math.round(product.price * qty * 100) / 100,
@@ -164,6 +206,7 @@ export async function POST(request) {
     number: `INV-${String(db.nextBillId - 1).padStart(4, '0')}`,
     customer: String(body.customer || '').trim(),
     buyer_ntn: String(body.buyer_ntn || '').trim(),
+    ...fbrFields(body),
     buyer_address: String(body.buyer_address || '').trim(),
     procurement_ref: String(body.procurement_ref || '').trim(),
     items: lines,
@@ -179,6 +222,47 @@ export async function POST(request) {
   db.bills.push(bill);
   writeDb(db);
   return NextResponse.json({ bill, shop: db.shop }, { status: 201 });
+}
+
+
+// Edit buyer / FBR details on an existing bill (amounts never change here).
+export async function PUT(request) {
+  const body = await request.json().catch(() => ({}));
+  const id = Number(body.id);
+  if (!id) return NextResponse.json({ error: 'Bill id is required' }, { status: 400 });
+  const fields = {
+    customer: String(body.customer || '').trim(),
+    buyer_ntn: String(body.buyer_ntn || '').trim(),
+    buyer_address: String(body.buyer_address || '').trim(),
+    procurement_ref: String(body.procurement_ref || '').trim(),
+    ...fbrFields(body),
+  };
+  if (isSupabaseMode()) {
+    const { supabase, error: authError } = await requireMember();
+    if (authError) return NextResponse.json(authError.body, { status: authError.status });
+    let { data: bill, error: dbError } = await supabase
+      .from('bills').update(fields).eq('id', id).select().maybeSingle();
+    if (dbError && /column|schema cache/i.test(dbError.message || '')) {
+      const legacy = {
+        customer: fields.customer, buyer_ntn: fields.buyer_ntn,
+        buyer_address: fields.buyer_address, procurement_ref: fields.procurement_ref,
+      };
+      ({ data: bill, error: dbError } = await supabase
+        .from('bills').update(legacy).eq('id', id).select().maybeSingle());
+      if (!dbError && bill) bill = { ...bill, ...fields };
+    }
+    if (dbError) return NextResponse.json({ error: dbError.message }, { status: 500 });
+    if (!bill) return NextResponse.json({ error: 'Bill not found' }, { status: 404 });
+    const { data: lines } = await supabase
+      .from('bill_items').select('*').eq('bill_id', id).order('id');
+    return NextResponse.json({ bill: mapBill(bill, lines), shop: await loadShop(supabase) });
+  }
+  const db = readDb();
+  const bill = db.bills.find((b) => b.id === id);
+  if (!bill) return NextResponse.json({ error: 'Bill not found' }, { status: 404 });
+  Object.assign(bill, fields);
+  writeDb(db);
+  return NextResponse.json({ bill, shop: db.shop });
 }
 
 // Delete a bill and put its stock back.

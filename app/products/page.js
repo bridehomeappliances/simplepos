@@ -7,7 +7,7 @@ function money(n) {
   return `Rs. ${Number(n || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
 }
 
-const EMPTY = { name: "", code: "", price: "", stock: "" };
+const EMPTY = { name: "", code: "", hs_code: "", uom: "", price: "", stock: "" };
 
 export default function ProductsPage() {
   const [products, setProducts] = useState([]);
@@ -40,6 +40,8 @@ export default function ProductsPage() {
     setForm({
       name: p.name,
       code: p.code || "",
+      hs_code: p.hs_code || "",
+      uom: p.uom || "",
       price: String(p.price),
       stock: p.stock === null ? "" : String(p.stock),
     });
@@ -123,6 +125,8 @@ export default function ProductsPage() {
               <tr>
                 <th>Product</th>
                 <th>Code</th>
+                <th>HS Code</th>
+                <th>UoM</th>
                 <th className="num">Price</th>
                 <th>Stock</th>
                 <th className="num">Actions</th>
@@ -133,6 +137,8 @@ export default function ProductsPage() {
                 <tr key={p.id}>
                   <td><strong>{p.name}</strong></td>
                   <td>{p.code || "—"}</td>
+                  <td>{p.hs_code || "—"}</td>
+                  <td>{p.uom || "—"}</td>
                   <td className="num">{money(p.price)}</td>
                   <td>{stockBadge(p)}</td>
                   <td>
@@ -181,6 +187,24 @@ export default function ProductsPage() {
                   value={form.code}
                   onChange={(e) => setForm({ ...form, code: e.target.value })}
                   placeholder="e.g. SUG-1"
+                />
+              </label>
+            </div>
+            <div className="grid-2">
+              <label className="field">
+                <span>HS Code <small>(FBR — optional)</small></span>
+                <input
+                  value={form.hs_code}
+                  onChange={(e) => setForm({ ...form, hs_code: e.target.value })}
+                  placeholder="e.g. 8516.1010"
+                />
+              </label>
+              <label className="field">
+                <span>Unit of Measure <small>(FBR — optional)</small></span>
+                <input
+                  value={form.uom}
+                  onChange={(e) => setForm({ ...form, uom: e.target.value })}
+                  placeholder="e.g. Numbers, KG, Litre"
                 />
               </label>
             </div>
